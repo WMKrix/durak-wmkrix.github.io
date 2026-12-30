@@ -6,9 +6,8 @@
   <meta name="theme-color" content="#071b18">
   <meta name="description" content="WMKRIX GAMES — многопользовательский карточный Дурак">
   <title>WMKRIX GAMES — Подкидной Дурак</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="icon" href="/favicon.ico" type="image/x-icon">
-  <script src="game.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="game.js?v=2" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -124,7 +123,8 @@
           <div class="game-controls">
             <div id="action-hint" class="action-hint">Дождитесь своего хода.</div>
             <div class="action-buttons">
-              <button id="pass-btn" class="button button-ghost" type="button" hidden>Пас</button>
+              <button id="ready-btn" class="button button-secondary" type="button" hidden>Готово / Защищайся</button>
+              <button id="pass-btn" class="button button-ghost" type="button" hidden>Пас / Отбой</button>
               <button id="transfer-btn" class="button button-secondary" type="button" hidden disabled>Перевести</button>
               <button id="take-btn" class="button button-danger" type="button" hidden disabled>Беру</button>
               <button id="beat-btn" class="button button-primary" type="button" hidden disabled>Бито</button>
@@ -149,5 +149,6 @@
       </section>
     </div>
   </div>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"850354c52aa4489fbe2aab7efa2c1124","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>

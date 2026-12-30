@@ -22,7 +22,7 @@
     gameRoomCode: $('game-room-code'), gameStatus: $('game-status'), opponents: $('opponents-area'),
     deckArea: $('deck-area'), battle: $('battle-area'), round: $('table-round-label'), hand: $('my-hand'),
     myName: $('my-player-name'), myCount: $('my-player-card-count'), myTurn: $('my-turn-indicator'),
-    hint: $('action-hint'), pass: $('pass-btn'), transfer: $('transfer-btn'), take: $('take-btn'), beat: $('beat-btn'),
+    hint: $('action-hint'), ready: $('ready-btn'), pass: $('pass-btn'), transfer: $('transfer-btn'), take: $('take-btn'), beat: $('beat-btn'),
     toast: $('toast'), modal: $('end-modal'), endTitle: $('end-title'), endMessage: $('end-message'),
     endResults: $('end-results'), replay: $('replay-btn'), replayWaiting: $('replay-waiting')
   };
@@ -38,6 +38,7 @@
   let toastTimer = null;
   let selectedCardId = null;
   let globalEventSeq = 0;
+  let stateVersion = 0;
   let lastEventSeq = 0;
   let hasReceivedGameState = false;
   let localKeyPairPromise = null;
@@ -284,6 +285,7 @@
     lastEventSeq = 0;
     hasReceivedGameState = false;
     globalEventSeq = 0;
+    stateVersion = 0;
     setConnection('is-connecting', 'Подключение…');
     showScreen('lobby');
     renderLobby();
@@ -355,15 +357,16 @@
 
   function broadcastState() {
     if (!isHost || !sharedState) return;
-    sharedState.version = Number(sharedState.version || 0) + 1;
+    sharedState.version = ++stateVersion;
     const stateAtBroadcast = sharedState;
     const version = stateAtBroadcast.version;
     sendToRoom({ type: 'state', state: createPublicState(stateAtBroadcast) });
     announceStateEvents(stateAtBroadcast);
     if (stateAtBroadcast.hands && Array.isArray(stateAtBroadcast.players)) {
+      const snapshots = stateAtBroadcast.players.map((name) => [name, [...(stateAtBroadcast.hands[name] || [])]]);
       privateBroadcastQueue = privateBroadcastQueue.then(async () => {
-        for (const name of stateAtBroadcast.players) {
-          if (name !== playerName) await sendPrivateHand(name, stateAtBroadcast.hands[name] || [], version);
+        for (const [name, hand] of snapshots) {
+          if (name !== playerName) await sendPrivateHand(name, hand, version);
         }
       }).catch(() => toast('Не удалось отправить закрытые карты одному из игроков.'));
     }
@@ -409,7 +412,18 @@
     if (message.type === 'state' && !isHost && message.state && typeof message.state === 'object') {
       if (!hostName) hostName = String(message.sender || '');
       if (hostName && message.sender && message.sender !== hostName) return;
-      sharedState = message.state;
+      const previous = sharedState;
+      const incoming = message.state;
+      if (previous && Number(incoming.version) <= Number(previous.version)) return;
+      // During one round cards only leave a hand for the public table.
+      // Reuse the confirmed remainder while its encrypted update is in transit.
+      if (previous && previous.status === 'playing' && incoming.status === 'playing' &&
+          previous.round === incoming.round && previous.hands && incoming.hands && incoming.handCounts) {
+        const tableIds = new Set((incoming.attacks || []).flatMap((pair) => [pair.card?.id, pair.beat?.id]));
+        const known = (previous.hands[playerName] || []).filter((card) => !tableIds.has(card.id));
+        if (known.length === incoming.handCounts[playerName]) incoming.hands[playerName] = known;
+      }
+      sharedState = incoming;
       if (Array.isArray(sharedState.players)) roomPlayers = [...sharedState.players];
       selectedCardId = null;
       announceStateEvents(sharedState);
@@ -487,6 +501,7 @@
     lastEventSeq = 0;
     hasReceivedGameState = false;
     globalEventSeq = 0;
+    stateVersion = 0;
     ui.modal.hidden = true;
     setConnection('is-offline', 'Не подключено');
     $('create-room-btn').disabled = false;
@@ -593,7 +608,7 @@
       status: 'playing', version: 1, players: [...players], settings: { rule, deckSize },
       hands, deck: shuffled, trumpCard, trumpAvailable: true, trumpSuit,
       attacks: [], defender, attackLimit: (hands[defender] || []).length, firstAttacker, lastAttacker: firstAttacker,
-      passed: [], outPlayers: [], phase: 'attack', currentTurn: firstAttacker,
+      passed: [], resumeAttacker: null, outPlayers: [], phase: 'attack', currentTurn: firstAttacker,
       round: 1, log: [`${firstAttacker} начинает игру.`, `Козырь — ${suitName(trumpSuit)}.`],
       eventSeq: globalEventSeq, events: [], winners: [], loser: null, finishReason: ''
     };
@@ -658,21 +673,33 @@
     return defenseCard.suit === trumpSuit && attackCard.suit !== trumpSuit;
   }
 
+  function maxAttacks(state) {
+    return Math.max(0, Math.min(6, Number(state.attackLimit ?? 0)));
+  }
+
+  function allBeaten(state) {
+    return state.attacks.length > 0 && state.attacks.every((pair) => pair.beat);
+  }
+
+  function canDefend(state, actor) {
+    return state.status === 'playing' && actor === state.defender && state.attacks.length > 0 &&
+      (state.phase === 'defense' || (state.phase === 'attack' && activePlayers(state).length > 2));
+  }
+
   function canAttackWith(state, actor, card) {
-    if (state.phase !== 'attack' || state.currentTurn !== actor || actor === state.defender) return false;
-    const hand = state.hands[actor] || [];
-    if (!hand.some((item) => item.id === card.id)) return false;
-    const maxAttacks = Math.min(6, Number(state.attackLimit || (state.hands[state.defender] || []).length));
-    if (state.attacks.length >= maxAttacks) return false;
-    if (state.attacks.length === 0) return true;
+    if (state.status !== 'playing' || state.phase !== 'attack' || state.currentTurn !== actor ||
+        actor === state.defender || (state.passed || []).includes(actor) || !activePlayers(state).includes(actor)) return false;
+    if (!(state.hands[actor] || []).some((item) => item.id === card.id)) return false;
+    if (state.attacks.length >= maxAttacks(state)) return false;
+    if (state.attacks.length === 0) return actor === state.firstAttacker;
     return tableRanks(state).has(card.rank);
   }
 
   function canTransferWith(state, actor, card) {
-    if (!state || state.settings.rule !== 'perevodnoy' || state.phase !== 'defense' || actor !== state.defender) return false;
+    if (!state || state.settings.rule !== 'perevodnoy' || !canDefend(state, actor)) return false;
     if (state.attacks.some((pair) => pair.beat)) return false;
     if (!(state.hands[actor] || []).some((item) => item.id === card.id)) return false;
-    if (!tableRanks(state).has(card.rank)) return false;
+    if (!state.attacks.every((pair) => pair.card.rank === card.rank)) return false;
     const newDefender = nextPlayerInList(state.players, state.defender, state.outPlayers || []);
     if (!newDefender || newDefender === actor || state.attacks.length >= 6) return false;
     const newDefenderCount = state.handCounts && Number.isFinite(state.handCounts[newDefender])
@@ -711,11 +738,46 @@
     lastEventSeq = Math.max(lastEventSeq, currentSeq);
   }
 
+  // Keep attack ownership independent of the defender's actions. Pass is final
+  // for this round; Ready only pauses a duel attack for a defense exchange.
+  function settleRound(state) {
+    if (state.attacks.length >= maxAttacks(state)) {
+      state.passed = attackerOrder(state);
+      state.resumeAttacker = null;
+      state.phase = 'defense';
+      state.currentTurn = state.defender;
+    }
+    if (!allBeaten(state)) return false;
+    if (attackerOrder(state).every((name) => state.passed.includes(name))) {
+      addLog(state, `${state.firstAttacker} объявляет «Бито».`);
+      finishRound(false);
+      return true;
+    }
+    if (state.phase === 'defense' && state.resumeAttacker && !state.passed.includes(state.resumeAttacker)) {
+      state.phase = 'attack';
+      state.currentTurn = state.resumeAttacker;
+      state.resumeAttacker = null;
+    }
+    return false;
+  }
+
+  function canPassAttack(state, actor) {
+    return state.status === 'playing' && state.phase === 'attack' && state.currentTurn === actor &&
+      actor !== state.defender && state.attacks.length > 0 && !state.passed.includes(actor);
+  }
+
+  function canReady(state, actor) {
+    return canPassAttack(state, actor) && activePlayers(state).length === 2 && !allBeaten(state);
+  }
+
+  function canDeclareBeat(state, actor) {
+    return canPassAttack(state, actor) && activePlayers(state).length === 2 && allBeaten(state);
+  }
+
   function handleAction(actor, action) {
     if (!isHost || !sharedState || sharedState.status !== 'playing' || !action || typeof action.type !== 'string') return;
     const state = sharedState;
-    if (!state.players.includes(actor) || (state.outPlayers || []).includes(actor)) return;
-    let changed = false;
+    if (!activePlayers(state).includes(actor)) return;
 
     if (action.type === 'playAttack') {
       const card = (state.hands[actor] || []).find((item) => item.id === action.cardId);
@@ -723,91 +785,61 @@
       const played = removeCardFromHand(state, actor, card.id);
       state.attacks.push({ card: played, beat: null });
       state.lastAttacker = actor;
-      state.phase = 'defense';
-      state.currentTurn = state.defender;
-      state.passed = (state.passed || []).filter((name) => name !== actor);
       addLog(state, `${actor} подкинул ${cardName(played)}.`);
-      changed = true;
-    }
-
-    if (action.type === 'playDefense') {
-      if (state.phase !== 'defense' || actor !== state.defender) return;
+    } else if (action.type === 'playDefense') {
+      if (!canDefend(state, actor)) return;
       const card = (state.hands[actor] || []).find((item) => item.id === action.cardId);
       const pair = state.attacks[Number(action.attackIndex)];
       if (!card || !pair || pair.beat || !cardCanBeat(card, pair.card, state.trumpSuit)) return;
-      const played = removeCardFromHand(state, actor, card.id);
-      pair.beat = played;
-      addLog(state, `${actor} побил ${cardName(pair.card)} картой ${cardName(played)}.`);
-      const nextAttacker = nextAvailableAttacker(state, state.lastAttacker);
-      if (!nextAttacker) {
-        if (state.attacks.every((item) => item.beat)) {
-          state.phase = 'done';
-          state.currentTurn = attackerOrder(state)[0] || state.firstAttacker;
-        } else {
-          state.phase = 'defense';
-          state.currentTurn = state.defender;
-        }
-      } else {
-        state.phase = 'attack';
-        state.currentTurn = nextAttacker;
-      }
-      changed = true;
-    }
-
-    if (action.type === 'pass') {
-      if (state.phase !== 'attack' || state.currentTurn !== actor || actor === state.defender || state.attacks.length === 0) return;
-      if (!state.passed.includes(actor)) state.passed.push(actor);
+      pair.beat = removeCardFromHand(state, actor, card.id);
+      addLog(state, `${actor} побил ${cardName(pair.card)} картой ${cardName(pair.beat)}.`);
+    } else if (action.type === 'ready') {
+      if (!canReady(state, actor)) return;
+      state.resumeAttacker = actor;
+      state.phase = 'defense';
+      state.currentTurn = state.defender;
+      addLog(state, `${actor} передаёт ход защите.`);
+    } else if (action.type === 'pass') {
+      if (!canPassAttack(state, actor)) return;
+      state.passed.push(actor);
+      state.resumeAttacker = null;
       addLog(state, `${actor} пасует.`);
       const nextAttacker = nextAvailableAttacker(state, actor);
-      if (nextAttacker) {
-        state.currentTurn = nextAttacker;
-      } else if (state.attacks.every((item) => item.beat)) {
-        state.phase = 'done';
-        state.currentTurn = attackerOrder(state)[0] || state.firstAttacker;
-      } else {
-        state.phase = 'defense';
-        state.currentTurn = state.defender;
-      }
-      changed = true;
-    }
-
-    if (action.type === 'take') {
-      if (actor !== state.defender || state.attacks.length === 0 || state.phase === 'done') return;
+      state.phase = nextAttacker ? 'attack' : 'defense';
+      state.currentTurn = nextAttacker || state.defender;
+    } else if (action.type === 'take') {
+      if (!canDefend(state, actor) || allBeaten(state)) return;
       addLog(state, `${actor} забирает карты.`);
       finishRound(true);
       return;
-    }
-
-    if (action.type === 'beat') {
-      if (state.phase !== 'done' || actor === state.defender || !state.attacks.length || !state.attacks.every((item) => item.beat)) return;
+    } else if (action.type === 'beat') {
+      if (!canDeclareBeat(state, actor)) return;
+      state.passed.push(actor);
       addLog(state, `${actor} объявляет «Бито».`);
       finishRound(false);
       return;
-    }
-
-    if (action.type === 'transfer') {
-      if (actor !== state.defender || state.settings.rule !== 'perevodnoy' || state.phase !== 'defense') return;
+    } else if (action.type === 'transfer') {
       const card = (state.hands[actor] || []).find((item) => item.id === action.cardId);
       if (!card || !canTransferWith(state, actor, card)) return;
-      const played = removeCardFromHand(state, actor, card.id);
-      state.attacks.push({ card: played, beat: null });
-      const oldDefender = state.defender;
-      const newDefender = nextPlayerInList(state.players, oldDefender, state.outPlayers || []);
+      const newDefender = nextPlayerInList(state.players, actor, state.outPlayers || []);
+      state.attacks.push({ card: removeCardFromHand(state, actor, card.id), beat: null });
       state.defender = newDefender;
       state.attackLimit = (state.hands[newDefender] || []).length;
-      state.firstAttacker = nextPlayerInList(state.players, newDefender, state.outPlayers || []);
-      state.lastAttacker = state.firstAttacker;
+      // The transferring defender becomes the main attacker of the new target.
+      state.firstAttacker = actor;
+      state.lastAttacker = actor;
       state.passed = [];
+      state.resumeAttacker = null;
       state.phase = 'attack';
-      state.currentTurn = state.firstAttacker;
-      addLog(state, `${oldDefender} переводит на ${newDefender}.`);
-      changed = true;
+      state.currentTurn = actor;
+      addLog(state, `${actor} переводит на ${newDefender}.`);
+    } else {
+      return;
     }
 
-    if (changed) {
-      selectedCardId = null;
-      broadcastState();
-    }
+    if (settleRound(state)) return;
+    selectedCardId = null;
+    broadcastState();
   }
 
   function drawOne(state) {
@@ -853,6 +885,7 @@
 
     state.attacks = [];
     state.passed = [];
+    state.resumeAttacker = null;
     state.round += 1;
     const remainingDeck = cardsRemaining(state);
     if (remainingDeck === 0) {
@@ -950,7 +983,8 @@
   }
 
   function localTurn(state) {
-    return state && state.currentTurn === playerName;
+    return !!(state && state.status === 'playing' && (state.currentTurn === playerName ||
+      (canDefend(state, playerName) && !allBeaten(state))));
   }
 
   function renderOpponents(state) {
@@ -959,8 +993,8 @@
       const handCount = state.handCounts && Number.isFinite(state.handCounts[name])
         ? state.handCounts[name]
         : (state.hands[name] || []).length;
-      const isActive = state.currentTurn === name;
-      const role = name === state.defender ? 'ОТБИВАЕТСЯ' : (state.outPlayers || []).includes(name) ? 'ВЫБЫЛ' : '';
+      const isActive = state.status === 'playing' && (state.currentTurn === name || (canDefend(state, name) && !allBeaten(state)));
+      const role = (state.outPlayers || []).includes(name) ? 'ВЫБЫЛ' : state.defender === name ? 'ОТБИВАЕТСЯ' : state.firstAttacker === name ? 'ОСНОВНОЙ' : (state.passed || []).includes(name) ? 'ПАС' : '';
       const backs = Array.from({ length: Math.min(4, handCount) }, () => '<span class="mini-back"></span>').join('');
       return `<div class="opponent ${isActive ? 'is-active' : ''}">
         <span class="opponent-name">${escapeHTML(name)}</span>
@@ -983,19 +1017,39 @@
 
   function renderBattle(state) {
     if (!state.attacks.length) {
-      ui.battle.innerHTML = '<div class="battle-empty"><span class="battle-empty-icon">♠</span><span>Зона боя</span><small>Ожидаем первый ход</small></div>';
+      if (!ui.battle.querySelector('.battle-empty')) {
+        ui.battle.innerHTML = '<div class="battle-empty"><span class="battle-empty-icon">♠</span><span>Зона боя</span><small>Ожидаем первый ход</small></div>';
+      }
       return;
     }
-    ui.battle.innerHTML = state.attacks.map((pair, index) => `<div class="battle-pair ${pair.beat ? '' : 'is-unbeaten'}" data-attack-index="${index}">
-      ${cardMarkup(pair.card, 'attack-card')}
-      ${pair.beat ? cardMarkup(pair.beat, 'defense-card') : ''}
-    </div>`).join('');
+    // Preserve cards already on the table; animate only newly played cards.
+    ui.battle.querySelector('.battle-empty')?.remove();
+    while (ui.battle.children.length > state.attacks.length) ui.battle.lastElementChild.remove();
+    state.attacks.forEach((pair, index) => {
+      let element = ui.battle.children[index];
+      if (!element || element.querySelector('.attack-card')?.dataset.cardId !== pair.card.id) {
+        const fresh = document.createElement('div');
+        fresh.className = 'battle-pair';
+        fresh.dataset.attackIndex = String(index);
+        fresh.innerHTML = cardMarkup(pair.card, 'attack-card');
+        if (element) element.replaceWith(fresh);
+        else ui.battle.appendChild(fresh);
+        element = fresh;
+      }
+      const defense = element.querySelector('.defense-card');
+      if (pair.beat && defense?.dataset.cardId !== pair.beat.id) {
+        defense?.remove();
+        element.insertAdjacentHTML('beforeend', cardMarkup(pair.beat, 'defense-card'));
+      } else if (!pair.beat) {
+        defense?.remove();
+      }
+      element.classList.toggle('is-unbeaten', !pair.beat);
+    });
   }
 
   function canLocalPlayCard(state, card) {
-    if (state.currentTurn !== playerName) return { playable: false, transferable: false };
-    if (state.phase === 'attack') return { playable: canAttackWith(state, playerName, card), transferable: false };
-    if (state.phase === 'defense' && playerName === state.defender) {
+    if (canAttackWith(state, playerName, card)) return { playable: true, transferable: false };
+    if (canDefend(state, playerName)) {
       const canBeatAny = state.attacks.some((pair) => !pair.beat && cardCanBeat(card, pair.card, state.trumpSuit));
       return { playable: canBeatAny, transferable: canTransferWith(state, playerName, card) };
     }
@@ -1004,53 +1058,59 @@
 
   function renderHand(state) {
     const hand = state.hands[playerName] || [];
+    const count = state.handCounts?.[playerName] ?? hand.length;
     ui.myName.textContent = playerName;
-    ui.myCount.textContent = `${hand.length} карт`;
+    ui.myCount.textContent = `${count} карт`;
     ui.myTurn.classList.toggle('is-active', localTurn(state));
-    ui.hand.innerHTML = hand.map((card, index) => {
-      const flags = canLocalPlayCard(state, card);
-      const total = Math.max(1, hand.length - 1);
-      const rotation = (index - (hand.length - 1) / 2) * (hand.length > 8 ? 1.15 : 1.8);
-      const lift = Math.abs(index - (hand.length - 1) / 2) * (hand.length > 8 ? 1 : 1.8);
-      const classes = `hand-card ${flags.playable ? 'is-playable' : ''} ${flags.transferable ? 'is-transferable' : ''} ${selectedCardId === card.id ? 'is-selected' : ''}`;
-      return `<div class="${classes}" data-card-id="${escapeHTML(card.id)}" role="button" tabindex="0" aria-label="${escapeHTML(cardName(card))}" style="--fan-rot:${rotation}deg;--fan-y:${lift}px;z-index:${index + 1}">${cardMarkup(card)}</div>`;
-    }).join('');
+    ui.hand.setAttribute('aria-busy', String(count !== hand.length));
+    // Six cards per row; larger hands use additional rows rather than shrink cards.
+    const rows = [];
+    for (let start = 0; start < hand.length; start += 6) {
+      const cards = hand.slice(start, start + 6);
+      const markup = cards.map((card) => {
+        const flags = canLocalPlayCard(state, card);
+        const classes = `hand-card ${flags.playable ? 'is-playable' : ''} ${flags.transferable ? 'is-transferable' : ''} ${selectedCardId === card.id ? 'is-selected' : ''}`;
+        return `<div class="${classes}" data-card-id="${escapeHTML(card.id)}" role="button" tabindex="0" aria-disabled="${!(flags.playable || flags.transferable)}" aria-label="${escapeHTML(cardName(card))}">${cardMarkup(card)}</div>`;
+      }).join('');
+      rows.push(`<div class="hand-row" style="--row-count:${cards.length};z-index:${rows.length + 1}">${markup}</div>`);
+    }
+    ui.hand.innerHTML = rows.join('') || (count ? '<span class="hand-loading">Получаем защищённые карты…</span>' : '');
   }
 
   function renderGameControls(state) {
-    const myTurn = localTurn(state);
-    const isAttacker = playerName !== state.defender && !(state.outPlayers || []).includes(playerName);
-    const canPass = myTurn && state.phase === 'attack' && isAttacker && state.attacks.length > 0;
-    const canTake = playerName === state.defender && state.attacks.length > 0 && state.phase !== 'done' && state.status === 'playing';
-    const canBeat = state.phase === 'done' && isAttacker && state.attacks.length > 0 && state.attacks.every((pair) => pair.beat);
+    const canPass = canPassAttack(state, playerName);
+    const ready = canReady(state, playerName);
+    const canTake = canDefend(state, playerName) && !allBeaten(state);
+    const canBeat = canDeclareBeat(state, playerName);
     const selectedCard = (state.hands[playerName] || []).find((card) => card.id === selectedCardId);
     const canTransfer = !!(selectedCard && canTransferWith(state, playerName, selectedCard));
-    ui.pass.hidden = !canPass;
-    ui.take.hidden = !canTake;
-    ui.beat.hidden = !canBeat;
-    ui.transfer.hidden = !(state.settings.rule === 'perevodnoy' && playerName === state.defender && state.phase === 'defense');
-    ui.pass.disabled = !canPass;
-    ui.take.disabled = !canTake;
-    ui.beat.disabled = !canBeat;
+    const showTransfer = canDefend(state, playerName) && state.settings.rule === 'perevodnoy' &&
+      !state.attacks.some((pair) => pair.beat);
+    ui.ready.hidden = ui.ready.disabled = !ready;
+    ui.pass.hidden = ui.pass.disabled = !canPass;
+    ui.take.hidden = ui.take.disabled = !canTake;
+    ui.beat.hidden = ui.beat.disabled = !canBeat;
+    ui.transfer.hidden = !showTransfer;
     ui.transfer.disabled = !canTransfer;
 
     if (state.status === 'finished') ui.hint.textContent = 'Партия завершена.';
-    else if (state.phase === 'done') ui.hint.textContent = canBeat ? 'Все карты отбиты. Подтверди: «Бито».' : 'Все карты отбиты. Ожидаем подтверждение «Бито».';
-    else if (myTurn && state.phase === 'attack') ui.hint.textContent = 'Ваш ход: выберите карту подходящего номинала или нажмите «Пас».';
-    else if (myTurn && state.phase === 'defense') ui.hint.textContent = 'Ваш ход: побейте карту, переведите или заберите.';
-    else if (playerName === state.defender) ui.hint.textContent = `Вы отбиваетесь. Ходит ${state.currentTurn}.`;
+    else if (canBeat) ui.hint.textContent = 'Все карты отбиты. Подкиньте ещё или нажмите «Бито».';
+    else if (ready) ui.hint.textContent = 'Подкидывайте карты или нажмите «Готово». «Пас» завершает вашу атаку.';
+    else if (canPass) ui.hint.textContent = 'Подкидывайте подходящие карты; «Пас / Отбой» передаёт право атаки.';
+    else if (state.phase === 'attack' && state.currentTurn === playerName) ui.hint.textContent = 'Ваш первый ход: выберите карту.';
+    else if (canTake) ui.hint.textContent = showTransfer ? 'Побейте, переведите или заберите карты.' : 'Побейте или заберите карты.';
+    else if (playerName === state.defender) ui.hint.textContent = `Ожидаем атаку: ${state.currentTurn}.`;
     else ui.hint.textContent = `Сейчас ходит ${state.currentTurn}.`;
   }
 
   function statusText(state) {
     if (state.status === 'finished') return state.loser ? `Партия окончена · Дурак: ${state.loser}` : 'Партия окончена · ничья';
-    if (state.phase === 'done') return 'Все карты отбиты — можно объявлять «Бито».';
-    if (state.currentTurn === playerName) {
-      if (state.phase === 'attack') return 'Ваш ход — подкидывайте карты или пасуйте.';
-      return 'Ваш ход — отбивайтесь или забирайте карты.';
+    if (state.phase === 'attack') {
+      if (state.currentTurn === playerName) return 'Ваш ход — подкидывайте карты.';
+      if (canDefend(state, playerName) && !allBeaten(state)) return `Отбивайтесь · подкидывает ${state.currentTurn}.`;
+      return `Подкидывает ${state.currentTurn} · защита: ${state.defender}.`;
     }
-    if (state.currentTurn === state.defender) return `Отбивается ${state.defender}.`;
-    return `Ход игрока: ${state.currentTurn}. ${state.defender} отбивается.`;
+    return state.defender === playerName ? 'Ваш ход — отбивайтесь.' : `Отбивается ${state.defender}.`;
   }
 
   function renderGame() {
@@ -1093,16 +1153,16 @@
       toast('Сейчас не ваш ход.');
       return;
     }
-    if (state.phase === 'attack') {
+    if (state.phase === 'attack' && state.currentTurn === playerName && playerName !== state.defender) {
       if (!canAttackWith(state, playerName, card)) {
-        const attackLimit = Math.min(6, Number(state.attackLimit || (state.hands[state.defender] || []).length));
+        const attackLimit = maxAttacks(state);
         toast(state.attacks.length >= attackLimit ? 'Больше карт подкинуть нельзя.' : 'Можно подкидывать только карты уже встречающегося номинала.');
         return;
       }
       sendAction({ type: 'playAttack', cardId });
       return;
     }
-    if (state.phase === 'defense' && playerName === state.defender) {
+    if (canDefend(state, playerName)) {
       if (canTransferWith(state, playerName, card)) {
         selectedCardId = cardId;
         renderGame();
@@ -1178,6 +1238,7 @@
     ui.deck.addEventListener('change', updateLobbySettings);
     ui.hand.addEventListener('click', handleHandActivation);
     ui.hand.addEventListener('keydown', handleHandKeydown);
+    ui.ready.addEventListener('click', () => sendAction({ type: 'ready' }));
     ui.pass.addEventListener('click', () => sendAction({ type: 'pass' }));
     ui.take.addEventListener('click', () => sendAction({ type: 'take' }));
     ui.beat.addEventListener('click', () => sendAction({ type: 'beat' }));

@@ -147,26 +147,15 @@ h1, h2, p { margin-top: 0; }
 .opponent-cards { display: flex; justify-content: center; margin-top: 4px; height: 44px; }
 .mini-back { width: 27px; height: 39px; margin-left: -11px; border: 1px solid rgba(229,208,151,.8); border-radius: 4px; background: repeating-linear-gradient(45deg, #164b39 0 3px, #22664c 3px 5px); box-shadow: 0 2px 4px rgba(0,0,0,.25); }
 .mini-back:first-child { margin-left: 0; }
-.deck-area { position: absolute; z-index: 3; right: 6.5%; top: 35%; width: 125px; height: 130px; }
-.deck-stack { position: absolute; left: 0; top: 0; width: 62px; height: 88px; }
+
 .card-back { position: relative; width: 62px; height: 88px; border: 2px solid #d5bd81; border-radius: 7px; background: repeating-linear-gradient(45deg, #0c3a2c 0 5px, #16543c 5px 7px, #0d3d2d 7px 11px); box-shadow: 0 4px 8px rgba(0,0,0,.35), inset 0 0 0 3px rgba(228,204,145,.22); }
 .card-back::before { content: ""; position: absolute; inset: 5px; border: 1px solid rgba(232,210,158,.62); border-radius: 3px; background: repeating-linear-gradient(45deg, transparent 0 5px, rgba(232,210,158,.13) 5px 6px), repeating-linear-gradient(-45deg, transparent 0 5px, rgba(232,210,158,.13) 5px 6px); }
 .card-back::after { content: "WMKRIX"; position: absolute; inset: 0; display: grid; place-items: center; color: rgba(242,220,167,.88); font-size: 6px; font-weight: 800; letter-spacing: .08em; text-shadow: 0 1px 3px #071b14; }
-.deck-stack .card-back:nth-child(2) { position: absolute; left: 4px; top: -3px; opacity: .85; }
-.deck-stack .card-back:nth-child(3) { position: absolute; left: 8px; top: -6px; opacity: .7; }
-.deck-count { position: absolute; z-index: 4; left: 45px; top: -10px; min-width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid rgba(245,224,172,.7); border-radius: 50%; color: #19261b; background: var(--gold-light); font-size: 9px; font-weight: 900; }
-.trump-holder { position: absolute; left: 54px; top: 39px; width: 62px; height: 88px; }
-.trump-holder .playing-card { position: absolute; transform: rotate(90deg); transform-origin: 50% 50%; box-shadow: 0 3px 8px rgba(0,0,0,.4); }
-.trump-suit-only { position: absolute; left: 62px; top: 48px; color: rgba(241,221,177,.42); font-size: 34px; }
-.deck-caption { position: absolute; left: 0; top: 95px; width: 62px; text-align: center; color: rgba(237,223,183,.6); font-size: 7px; letter-spacing: .18em; }
-.battle-area { position: absolute; z-index: 2; left: 50%; top: 52%; transform: translate(-50%,-50%); width: min(63%, 690px); min-height: 150px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 11px; }
+
 .battle-empty { display: grid; justify-items: center; gap: 5px; color: rgba(228,229,202,.38); font-size: 10px; letter-spacing: .08em; }
 .battle-empty-icon { font-size: 35px; opacity: .55; }
 .battle-empty small { font-size: 8px; color: rgba(228,229,202,.28); letter-spacing: 0; }
-.battle-pair { display: flex; position: relative; width: 112px; height: 118px; justify-content: flex-start; align-items: flex-start; animation: cardFlyIn .3s ease both; }
-.battle-pair .playing-card { --card-w: 61px; --card-h: 88px; }
-.battle-pair .defense-card { position: absolute; left: 42px; top: 22px; transform: rotate(7deg); box-shadow: 0 6px 12px rgba(0,0,0,.38); }
-.battle-pair .attack-card { transform: rotate(-4deg); }
+
 .battle-pair.is-unbeaten .attack-card { box-shadow: 0 0 0 2px rgba(240,198,113,.42), 0 8px 14px rgba(0,0,0,.3); }
 .table-round-label { position: absolute; z-index: 2; bottom: 18px; left: 50%; transform: translateX(-50%); color: rgba(234,218,174,.5); font-size: 8px; letter-spacing: .22em; }
 
@@ -198,16 +187,13 @@ h1, h2, p { margin-top: 0; }
 .my-turn-indicator { width: 7px; height: 7px; border-radius: 50%; background: #64796d; }
 .my-turn-indicator.is-active { background: #e7c77d; box-shadow: 0 0 0 4px rgba(231,199,125,.12), 0 0 12px rgba(231,199,125,.65); }
 .hand-caption { color: #82988a; font-size: 8px; letter-spacing: .18em; }
-.my-hand { min-height: 118px; display: flex; justify-content: center; align-items: flex-end; gap: clamp(0px, .55vw, 7px); padding: 9px 5px 3px; overflow-x: auto; overflow-y: visible; scrollbar-width: thin; scrollbar-color: rgba(216,185,120,.3) transparent; }
-.hand-card { --card-w: clamp(52px, 5.2vw, 70px); --card-h: clamp(75px, 7.4vw, 100px); cursor: pointer; animation: cardDealIn .28s ease both; transform: translateY(var(--fan-y, 0)) rotate(var(--fan-rot, 0deg)); transform-origin: 50% 115%; transition: transform .18s ease, box-shadow .18s ease, filter .18s ease; margin: 0 -1px; }
-.hand-card:hover, .hand-card:focus-visible { z-index: 5; transform: translateY(-15px) rotate(0deg) scale(1.04); outline: none; box-shadow: 0 0 0 2px rgba(242,210,133,.65), 0 12px 25px rgba(0,0,0,.4); }
+
 .hand-card.is-playable { box-shadow: 0 0 0 1.5px rgba(103,223,159,.6), 0 0 16px rgba(103,223,159,.18), 0 5px 12px rgba(0,0,0,.3); }
 .hand-card.is-transferable { box-shadow: 0 0 0 1.5px rgba(226,190,108,.7), 0 0 16px rgba(226,190,108,.18); }
-.hand-card.is-selected { transform: translateY(-17px) rotate(0deg); box-shadow: 0 0 0 2px var(--gold-light), 0 0 20px rgba(242,210,133,.3); }
+
 .game-controls { min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 15px; border-top: 1px solid rgba(185,213,194,.09); padding-top: 10px; }
 .action-hint { color: #8fa295; font-size: 9px; }
-.action-buttons { display: flex; align-items: center; gap: 8px; }
-.action-buttons .button { min-width: 92px; min-height: 37px; font-size: 9px; }
+
 
 .toast { position: fixed; z-index: 30; left: 50%; bottom: 24px; transform: translate(-50%, 18px); max-width: min(90vw, 520px); padding: 11px 17px; border: 1px solid rgba(216,185,120,.28); border-radius: 999px; color: #f3e8c9; background: rgba(8,25,19,.94); box-shadow: 0 12px 30px rgba(0,0,0,.35); font-size: 10px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s; }
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
@@ -233,7 +219,7 @@ h1, h2, p { margin-top: 0; }
 @media (min-width: 1100px) {
   .screen-game { min-height: calc(100vh - 95px); }
   .table-surface { min-height: 410px; }
-  .battle-area { top: 53%; }
+
 }
 @media (max-width: 760px) {
   .topbar, .main-content { width: min(100% - 28px, 680px); }
@@ -261,11 +247,7 @@ h1, h2, p { margin-top: 0; }
   .opponent-name { max-width: 90px; padding: 4px 7px; font-size: 8px; }
   .opponent-role { font-size: 6px; }
   .mini-back { width: 21px; height: 31px; margin-left: -9px; }
-  .deck-area { top: auto; bottom: 14%; right: 5%; transform: scale(.72); transform-origin: bottom right; }
-  .battle-area { top: 54%; width: 70%; min-height: 120px; gap: 2px; }
-  .battle-pair { width: 83px; height: 96px; }
-  .battle-pair .playing-card { --card-w: 49px; --card-h: 71px; }
-  .battle-pair .defense-card { left: 31px; top: 17px; }
+
   .playing-card { --card-w: 58px; --card-h: 82px; }
   .card-rank { font-size: 11px; }
   .card-suit-small { font-size: 8px; }
@@ -276,12 +258,10 @@ h1, h2, p { margin-top: 0; }
   .table-watermark { font-size: 21px; top: 58%; }
   .table-round-label { bottom: 9px; }
   .player-area { margin-top: 9px; padding: 10px 10px 9px; border-radius: 13px; }
-  .my-hand { min-height: 100px; justify-content: flex-start; gap: 0; padding-top: 8px; padding-bottom: 5px; }
-  .hand-card { --card-w: 55px; --card-h: 79px; margin-right: -5px; }
+
   .game-controls { align-items: flex-start; flex-direction: column; gap: 7px; padding-top: 8px; }
   .action-hint { min-height: 12px; }
-  .action-buttons { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-  .action-buttons .button { min-width: 0; width: 100%; padding: 0 5px; min-height: 35px; font-size: 8px; }
+
 }
 @media (max-width: 390px) {
   .entry-card { padding-left: 18px; padding-right: 18px; }
@@ -290,11 +270,193 @@ h1, h2, p { margin-top: 0; }
   .room-code-display { align-items: flex-start; flex-direction: column; }
   .copy-button { align-self: flex-start; }
   .table-surface { min-height: 270px; }
-  .deck-area { right: 2%; transform: scale(.62); }
-  .battle-area { width: 74%; }
-  .hand-card { --card-w: 51px; --card-h: 74px; margin-right: -8px; }
-  .action-buttons { grid-template-columns: repeat(2, 1fr); }
+
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* WMKRIX TABLE — larger cards, responsive battle and overlapping hand rows. */
+:root {
+  --hand-w: 84px;
+  --hand-h: 120px;
+  --hand-overlap-y: 55px;
+  --battle-w: 96px;
+  --battle-h: 136px;
+  --battle-offset-x: 40px;
+  --battle-offset-y: 35px;
+  --trump-w: 76px;
+  --trump-h: 108px;
+}
+.screen-game { min-width: 0; }
+.table-wrap { flex: 1 0 auto; min-height: 0; }
+.table-surface {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 144px;
+  grid-template-rows: auto minmax(175px, 1fr) auto;
+  grid-template-areas: "opponents opponents" "battle deck" "round round";
+  align-items: center;
+  gap: 10px 12px;
+  padding: 14px 30px 12px;
+  min-height: 370px;
+}
+.opponents-area {
+  grid-area: opponents;
+  position: relative;
+  top: auto; left: auto; transform: none;
+  width: 100%;
+}
+.table-round-label {
+  grid-area: round;
+  position: relative;
+  bottom: auto; left: auto; transform: none;
+  text-align: center;
+}
+.deck-area {
+  grid-area: deck;
+  position: relative;
+  z-index: 3;
+  width: 144px;
+  height: 151px;
+  justify-self: center;
+}
+.deck-stack { position: absolute; z-index: 1; left: 6px; top: 8px; width: 62px; height: 88px; }
+.deck-stack .card-back { position: absolute; left: 0; top: 0; }
+.deck-stack .card-back:nth-child(2) { left: 4px; top: -3px; }
+.deck-stack .card-back:nth-child(3) { left: 8px; top: -6px; }
+.deck-count {
+  position: absolute; z-index: 4; left: 10px; top: -3px;
+  min-width: 24px; height: 24px; padding: 0 3px;
+  display: grid; place-items: center;
+  border: 1px solid rgba(245,224,172,.7); border-radius: 50%;
+  color: #19261b; background: var(--gold-light); font-size: 10px; font-weight: 900;
+}
+.trump-holder { position: absolute; z-index: 2; left: 57px; top: 22px; width: var(--trump-w); height: var(--trump-h); }
+.trump-holder .playing-card {
+  --card-w: var(--trump-w); --card-h: var(--trump-h);
+  position: relative; transform: none;
+  box-shadow: 0 3px 8px rgba(0,0,0,.4);
+}
+.trump-suit-only { display: grid; place-items: center; width: 100%; height: 100%; color: rgba(241,221,177,.65); font-size: 43px; }
+.deck-caption { position: absolute; left: 0; bottom: 0; width: 100%; text-align: center; color: rgba(237,223,183,.7); font-size: 8px; letter-spacing: .18em; }
+.battle-area {
+  grid-area: battle;
+  position: relative; z-index: 2;
+  display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: center;
+  width: 100%; max-width: 900px; min-width: 0; min-height: 170px;
+  justify-self: center;
+  gap: 10px;
+  padding: 3px;
+}
+.battle-pair {
+  position: relative; flex: 0 0 auto;
+  width: calc(var(--battle-w) + var(--battle-offset-x));
+  height: calc(var(--battle-h) + var(--battle-offset-y));
+  animation: cardFlyIn .22s ease both;
+}
+.battle-pair .playing-card { --card-w: var(--battle-w); --card-h: var(--battle-h); }
+.battle-pair .attack-card { position: absolute; z-index: 1; left: 0; top: 0; transform: none; }
+.battle-pair .defense-card {
+  position: absolute; z-index: 2; left: var(--battle-offset-x); top: var(--battle-offset-y);
+  transform: none; box-shadow: 0 6px 12px rgba(0,0,0,.38);
+  animation: cardFlyIn .22s ease both;
+}
+.playing-card { --card-w: var(--hand-w); --card-h: var(--hand-h); border-radius: 8px; isolation: isolate; }
+.card-corner { line-height: .98; gap: 1px; }
+.card-corner.top { left: 5px; top: 5px; }
+.card-corner.bottom { right: 5px; bottom: 5px; }
+.card-rank { font-size: 21px; }
+.card-suit-small { font-size: 17px; }
+.card-center { inset: 30px 10px 29px; }
+.card-center .big-suit { font-size: 43px; }
+.card-center .face-art { width: 46px; height: 50px; }
+.face-art strong { font-size: 30px; }
+.face-art small { font-size: 7px; }
+.pip-grid span { font-size: 17px; }
+.pip-grid.count-10 span { font-size: 12px; }
+.trump-holder .card-rank { font-size: 19px; }
+.trump-holder .card-suit-small { font-size: 15px; }
+.trump-holder .card-center { inset: 27px 8px 26px; }
+.trump-holder .face-art { width: 39px; height: 44px; }
+.my-hand {
+  display: flex; flex-direction: column; align-items: center;
+  min-height: calc(var(--hand-h) + 18px); min-width: 0;
+  padding: 10px 0 8px; overflow: visible; isolation: isolate;
+}
+.hand-row {
+  position: relative; display: flex; flex: 0 0 auto;
+  justify-content: center; align-items: flex-start;
+  width: 100%; height: var(--hand-h);
+  container-type: inline-size;
+}
+.hand-row + .hand-row { margin-top: calc(-1 * var(--hand-overlap-y)); }
+.hand-card {
+  position: relative; flex: 0 0 var(--hand-w);
+  width: var(--hand-w); height: var(--hand-h);
+  cursor: pointer; border-radius: 8px;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+/* On narrow screens overlap horizontally only as much as necessary.
+   The left index remains visible; cards themselves never shrink. */
+.hand-card + .hand-card {
+  margin-left: clamp(-38px, calc((100cqw - var(--row-count) * var(--hand-w)) / max(1, var(--row-count) - 1)), 7px);
+}
+.hand-card:hover, .hand-card:focus-visible, .hand-card.is-selected {
+  z-index: 2; transform: translateY(-7px); outline: none;
+  box-shadow: 0 0 0 2px var(--gold-light), 0 8px 20px rgba(0,0,0,.4);
+}
+.hand-card[aria-disabled="true"] { cursor: default; }
+.hand-loading { color: var(--muted); font-size: 11px; margin: auto; }
+.game-controls { flex-wrap: wrap; }
+.action-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+.action-buttons .button { min-width: 92px; min-height: 37px; font-size: 10px; white-space: normal; }
+@media (max-width: 760px) {
+  :root {
+    --hand-w: 72px; --hand-h: 104px; --hand-overlap-y: 48px;
+    --battle-w: 82px; --battle-h: 118px;
+    --battle-offset-x: 24px; --battle-offset-y: 31px;
+    --trump-w: 66px; --trump-h: 94px;
+  }
+  .screen-game { min-height: 0; padding-top: 8px; }
+  .app-shell:has(.screen-game.is-active) .topbar { height: 48px; }
+  .game-header { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+  .game-room-meta { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .game-status { grid-column: 2; grid-row: 1; padding-inline: 5px; }
+  .game-leave { grid-column: 3; grid-row: 1; width: 32px; height: 32px; }
+  .table-surface {
+    grid-template-columns: minmax(0, 1fr) 103px;
+    grid-template-rows: auto minmax(150px, 1fr) auto;
+    grid-template-areas: "opponents deck" "battle battle" "round round";
+    gap: 5px; padding: 8px 8px 10px; min-height: 285px;
+  }
+  .opponents-area { gap: 3px; align-self: start; padding-top: 8px; }
+  .opponent { min-width: 0; flex: 1 1 0; max-width: 95px; }
+  .opponent-name { max-width: 100%; padding: 4px 5px; }
+  .opponent-cards { height: 34px; }
+  .deck-area { width: 103px; height: 118px; }
+  .deck-stack { left: 0; top: 6px; }
+  .deck-stack .card-back { width: 48px; height: 69px; }
+  .deck-count { left: 2px; top: 0; min-width: 20px; height: 20px; font-size: 9px; }
+  .trump-holder { left: 35px; top: 11px; }
+  .deck-caption { font-size: 7px; }
+  .battle-area { min-height: 149px; gap: 3px; padding: 0; }
+  .card-rank { font-size: 19px; }
+  .card-suit-small { font-size: 15px; }
+  .card-center { inset: 27px 8px 26px; }
+  .card-center .face-art { width: 38px; height: 42px; }
+  .face-art strong { font-size: 26px; }
+  .pip-grid span { font-size: 14px; }
+  .pip-grid.count-10 span { font-size: 10px; }
+  .trump-holder .card-rank { font-size: 17px; }
+  .trump-holder .card-suit-small { font-size: 13px; }
+  .trump-holder .card-center { inset: 25px 7px 24px; }
+  .action-buttons { width: 100%; justify-content: center; gap: 5px; }
+  .action-buttons .button { flex: 1 1 110px; min-width: 0; min-height: 40px; padding: 0 6px; font-size: 10px; }
+}
+@media (max-width: 360px) {
+  .topbar, .main-content { width: calc(100% - 16px); }
+  .player-area { padding-inline: 6px; }
+  .table-surface { padding-inline: 6px; border-radius: 27% / 10%; }
+  :root { --battle-offset-x: 22px; }
+  .battle-area { gap: 2px; }
 }
