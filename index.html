@@ -11,7 +11,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="./" aria-label="WMKRIX GAMES, главная"><span class="mark">W</span><span>WMKRIX <b>GAMES</b><small>PRIVATE CARD CLUB</small></span></a>
-    <span id="connection" class="connection" role="status">Не подключено</span>
+    <div class="topbar-status"><span id="connection" class="connection" role="status">Не подключено</span><button id="vipKey" class="vip-key" type="button" aria-label="Активировать VIP" title="VIP-доступ">🔑</button></div>
   </header>
   <main>
     <section id="entry" class="panel entry">
@@ -22,6 +22,7 @@
       <label for="nickname">Ваш никнейм</label>
       <input id="nickname" maxlength="18" autocomplete="nickname" placeholder="Картёжник">
       <button id="create" class="primary">Создать комнату <span>↗</span></button>
+      <button id="offline" type="button">Играть с ботами</button>
       <div class="separator">или присоединиться</div>
       <form id="joinForm">
         <label for="roomInput">Код комнаты</label>
@@ -31,10 +32,12 @@
       <div class="footnote">2–4 игрока · 36 / 52 карты · Без регистрации</div>
     </section>
     <section id="lobby" class="panel lobby" hidden>
-      <div class="sectionhead"><div><div class="eyebrow">PRIVATE ROOM</div><h1>Комната ожидания</h1></div><button class="exit" data-leave aria-label="Выйти из комнаты">×</button></div>
-      <div class="roomcard"><div><div class="eyebrow">КОД КОМНАТЫ</div><strong id="roomCode">----</strong></div><button id="copy">⧉ Скопировать ссылку</button><input id="invite" readonly aria-label="Ссылка-приглашение"></div>
+      <div class="sectionhead"><div><div id="lobbyMode" class="eyebrow">PRIVATE ROOM</div><h1>Комната ожидания</h1></div><button class="exit" data-leave aria-label="Выйти из комнаты">×</button></div>
+      <div id="roomCard" class="roomcard"><div><div class="eyebrow">КОД КОМНАТЫ</div><strong id="roomCode">----</strong></div><button id="copy">⧉ Скопировать ссылку</button><input id="invite" readonly aria-label="Ссылка-приглашение"></div>
       <div class="sectionhead"><h2>Игроки</h2><span id="playerCount" class="pill">0 / 4</span></div>
       <ul id="players" class="players"></ul>
+      <div id="offlineBots" hidden><label>Количество ботов<select id="botCount"><option value="1">1 бот</option><option value="2">2 бота</option><option value="3">3 бота</option></select></label></div>
+      <div id="onlineBots" class="bot-controls" hidden><label>Сложность бота<select id="botDifficulty" aria-label="Сложность нового бота"></select></label><button id="addBot" type="button">🔒 + Добавить бота</button></div>
       <h2>Настройки партии</h2>
       <div class="settings"><label>Режим<select id="mode"><option value="throw">Подкидной дурак</option><option value="transfer">Переводной дурак</option></select></label><label>Колода<select id="size"><option value="36">36 карт</option><option value="52">52 карты</option></select></label></div>
       <p id="lobbyHint" class="muted"></p><button id="start" class="primary" disabled>Начать игру →</button>
@@ -53,6 +56,8 @@
   </main>
   <footer>WMKRIX GAMES <span>✦</span> PLAY WITH FRIENDS</footer>
   <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="vipDialog" aria-labelledby="vipTitle"><div class="eyebrow">PRIVATE CARD CLUB</div><div class="trophy" aria-hidden="true">🔑</div><h2 id="vipTitle">VIP-доступ</h2><form id="vipForm"><label for="vipCode">Секретный код</label><input id="vipCode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required><p id="vipError" class="error" role="alert"></p><button id="vipActivate" class="primary" type="submit">Активировать</button></form><button id="vipClose" type="button">Закрыть</button></dialog>
   <dialog id="results"><div class="eyebrow">ПАРТИЯ ЗАВЕРШЕНА</div><div class="trophy" aria-hidden="true">✦</div><h2 id="resultTitle">Игра окончена</h2><ul id="resultList" class="players"></ul><button id="replay" class="primary">Сыграть ещё раз ↻</button><p id="replayHint" class="muted"></p><button data-leave>Выйти из комнаты</button></dialog>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"850354c52aa4489fbe2aab7efa2c1124","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
